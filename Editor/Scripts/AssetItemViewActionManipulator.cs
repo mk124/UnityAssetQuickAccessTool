@@ -8,9 +8,12 @@ namespace GBG.AssetQuickAccess.Editor
 {
     public class AssetItemViewActionManipulator : PointerManipulator
     {
+        private const float DragThreshold = 5f;
+
         internal AssetHandle AssetHandle => ((AssetItemView)target).AssetHandle;
         private bool _draggable;
         private int _clickCount;
+        private Vector2 _pointerDownPosition;
 
         public Action Clicked;
         public Action DoubleClicked;
@@ -49,6 +52,7 @@ namespace GBG.AssetQuickAccess.Editor
                 evt.StopImmediatePropagation();
                 _draggable = true;
                 _clickCount = evt.clickCount;
+                _pointerDownPosition = evt.position;
             }
         }
 
@@ -78,7 +82,8 @@ namespace GBG.AssetQuickAccess.Editor
 
         private void OnPointerMove(PointerMoveEvent evt)
         {
-            if (_draggable && (evt.pressedButtons & 1) != 0)
+            if (_draggable && (evt.pressedButtons & 1) != 0
+                && Vector2.Distance(evt.position, _pointerDownPosition) >= DragThreshold)
             {
                 evt.StopImmediatePropagation();
                 _draggable = false;
