@@ -78,7 +78,7 @@ namespace GBG.AssetQuickAccess.Editor
 
         private void OnPointerMove(PointerMoveEvent evt)
         {
-            if (_draggable)
+            if (_draggable && (evt.pressedButtons & 1) != 0)
             {
                 evt.StopImmediatePropagation();
                 _draggable = false;
