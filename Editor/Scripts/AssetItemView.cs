@@ -1,5 +1,6 @@
 ﻿using System;
 using System.IO;
+using System.Reflection;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Assertions;
@@ -168,7 +169,15 @@ namespace GBG.AssetQuickAccess.Editor
                 Bind(AssetHandle);
             }
 
-            AssetHandle.PingAsset();
+            if (AssetHandle.Asset && AssetDatabase.IsValidFolder(AssetDatabase.GetAssetPath(AssetHandle.Asset)))
+            {
+                // MEMO: Uses reflection to call internal ProjectBrowser.ShowFolderContents
+                ShowFolderContentsInProjectWindow(AssetHandle.Asset.GetInstanceID());
+            }
+            else
+            {
+                AssetHandle.PingAsset();
+            }
         }
 
         private void OnDoubleClick()
@@ -301,6 +310,42 @@ namespace GBG.AssetQuickAccess.Editor
             genericMenu.AddItem(new GUIContent("Remove"), false, () => OnWantsToRemoveAssetItem?.Invoke(AssetHandle));
             genericMenu.ShowAsContext();
         }
+
+
+        #region Utilities
+
+        private static void ShowFolderContentsInProjectWindow(int folderInstanceId)
+        {
+            Type projectBrowserType = typeof(UnityEditor.Editor).Assembly.GetType("UnityEditor.ProjectBrowser");
+            if (projectBrowserType == null) return;
+
+            EditorWindow window = EditorWindow.GetWindow(projectBrowserType);
+            if (window == null) return;
+
+            MethodInfo showFolderContents = projectBrowserType.GetMethod(
+                "ShowFolderContents", BindingFlags.NonPublic | BindingFlags.Instance);
+            if (showFolderContents == null) return;
+
+            // Convert folderInstanceId to the expected parameter type (EntityId in Unity 6+, int in older versions)
+            ParameterInfo[] parameters = showFolderContents.GetParameters();
+            Type firstParamType = parameters[0].ParameterType;
+            object convertedId;
+            if (firstParamType == typeof(int))
+            {
+                convertedId = folderInstanceId;
+            }
+            else
+            {
+                // Unity 6+: EntityId has implicit operator from int
+                MethodInfo implicitOp = firstParamType.GetMethod("op_Implicit",
+                    BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(int) }, null);
+                convertedId = implicitOp.Invoke(null, new object[] { folderInstanceId });
+            }
+
+            showFolderContents.Invoke(window, new object[] { convertedId, true });
+        }
+
+        #endregion
 
 
         #region Get Textures
